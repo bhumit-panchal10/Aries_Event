@@ -20,6 +20,7 @@ class Visitor extends Model
         'user_id',
         'expo_id',
         'industry_id',
+        'visitor_category_id',
         'address',
         'iStatus',
         'iSDelete',
@@ -36,6 +37,11 @@ class Visitor extends Model
     public function city()
     {
         return $this->belongsTo(CityMaster::class, 'cityid', 'id');
+    }
+    
+    public function visitorCategory()
+    {
+        return $this->belongsTo(VisitorCategoryMaster::class, 'visitor_category_id', 'id');
     }
     
     public function visitorVisits()

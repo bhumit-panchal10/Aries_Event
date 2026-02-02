@@ -25,6 +25,7 @@ use App\Exports\VisitorsExport;
 use App\Models\StateMaster;
 use Illuminate\Support\Facades\Validator;
 use App\Models\ExhibitorCompanyInformation;
+use App\Models\VisitorCategoryMaster;
 
 class VisitorApiController extends Controller
 
@@ -51,7 +52,8 @@ class VisitorApiController extends Controller
                 'userid'      => 'required',
                 'expo_slugname' => 'required',
                 'username'    => 'nullable',
-                'address' => 'nullable'
+                'address' => 'nullable',
+                'visitor_category_id' => 'nullable',
             ]);
             $expomaster = ExpoMaster::where('slugname', $request->expo_slugname)->first();
 
@@ -67,6 +69,7 @@ class VisitorApiController extends Controller
                 'user_id'     => $request->userid,
                 'address'     => $request->address,    
                 'expo_id'     => $expomaster->id,
+                'visitor_category_id' => $request->visitor_category_id ?? 0,
                 'iStatus'     => 1,
                 'iSDelete'    => 0,
                 'enter_by'    => $request->username,
@@ -110,6 +113,7 @@ class VisitorApiController extends Controller
             $request->validate([
                 'mobileno' => 'required',
                 'expo_slugname'   => 'nullable',
+                'visitor_category_id' => 'nullable',
                 'userid'   => 'required',
             ]);
             $expomaster = ExpoMaster::where('slugname', $request->expo_slugname)->first();
@@ -133,6 +137,7 @@ class VisitorApiController extends Controller
                 'name',
                 'email',
                 'stateid',
+                'visitor_category_id',
                 'cityid'
             ]);
 
@@ -144,6 +149,7 @@ class VisitorApiController extends Controller
                     'email'       => $request->email ?? $visitor->email,
                     'stateid'     => $request->stateid ?? $visitor->stateid,
                     'cityid'      => $request->cityid ?? $visitor->cityid,
+                    'visitor_category_id' => $request->visitor_category_id ?? $visitor->visitor_category_id,
                     'user_id'     => $request->userid,
                     'address'     => $request->address
                 ]);
@@ -235,6 +241,7 @@ class VisitorApiController extends Controller
                     'stateName'   => $visit->state->stateName ?? '',
                     'cityName'    => $visit->city->name ?? '',
                     'address'     => $visit->address,
+                    'visitor_category_id' => $visit->visitor_category_id ?? 0,
                 ];
             }
 
@@ -283,6 +290,7 @@ class VisitorApiController extends Controller
                     'stateName'   => $visit->state->stateName ?? '',
                     'cityName'    => $visit->city->name ?? '',
                     'address'     => $visit->address,
+                    'visitor_category_id' => $visit->visitor_category_id ?? 0,
                 ];
             }
 
@@ -398,7 +406,7 @@ class VisitorApiController extends Controller
                 'companyname'       => 'required|string',
                 'state_id' => 'required|exists:state,stateId',
                 'city_id' => 'required|exists:City,id',
-
+                // 'visitor_category_id' => $request->visitor_category_id ?? 0,
             ]);
 
             // ✅ Update Vendor
@@ -410,6 +418,7 @@ class VisitorApiController extends Controller
                 'stateid' => $request->state_id,
                 'cityid' => $request->city_id,
                 'address'     => $request->address,
+                'visitor_category_id' => $request->visitor_category_id ?? 0,
             ]);
 
             return response()->json([
@@ -891,6 +900,7 @@ class VisitorApiController extends Controller
             'industry_id' => 'nullable',
             'user_id'     => 'required',
             'user_name'   => 'required',
+            //'visitor_category_id'
             'file'        => 'required|mimes:xls,xlsx',
         ]);
     
@@ -906,7 +916,7 @@ class VisitorApiController extends Controller
         $rows = Excel::toArray([], $file)[0];
     
         // Header check
-        $expectedHeaders = ['Name', 'Mobile', 'Email', 'Company', 'State', 'City'];
+        $expectedHeaders = ['Name', 'Mobile', 'Email', 'Company', 'State', 'City','Visitor Category'];
         $actualHeaders = $rows[0] ?? [];
     
         if ($actualHeaders !== $expectedHeaders) {
@@ -929,6 +939,9 @@ class VisitorApiController extends Controller
     
             $cities = CityMaster::pluck('id', 'name')
                 ->mapWithKeys(fn ($id, $name) => [strtolower(trim($name)) => $id]);
+                
+            $visitor_category_masters = VisitorCategoryMaster::pluck('id', 'strVisitorCategory')
+                ->mapWithKeys(fn ($id, $name) => [strtolower(trim($name)) => $id]);
     
             foreach ($rows as $key => $row) {
     
@@ -940,10 +953,12 @@ class VisitorApiController extends Controller
                 $company = trim($row[3] ?? '');
                 $stateName = trim($row[4] ?? '');
                 $cityName  = trim($row[5] ?? '');
+                $visitor_category = trim($row[6] ?? '');
     
                 // Treat "NULL" as empty
                 $stateName = strtoupper($stateName) === 'NULL' ? '' : $stateName;
                 $cityName  = strtoupper($cityName) === 'NULL' ? '' : $cityName;
+                $visitor_category = strtoupper($visitor_category) === 'NULL' ? '' : $visitor_category;
     
                 $rowErrors = [];
     
@@ -974,6 +989,14 @@ class VisitorApiController extends Controller
                         $rowErrors[] = "Row ".($key+1).": Invalid city '{$cityName}'";
                     }
                 }
+                
+                $visitor_category_id = null;
+                if ($visitor_category) {
+                    $visitor_category_id = $visitor_category_masters[strtolower($visitor_category)] ?? null;
+                    if (!$visitor_category_id) {
+                        $rowErrors[] = "Row ".($key+1).": Invalid city '{$visitor_category}'";
+                    }
+                }
     
                 if (!empty($rowErrors)) {
                     $errors = array_merge($errors, $rowErrors);
@@ -991,6 +1014,8 @@ class VisitorApiController extends Controller
                         'stateid'     => $stateId ?? 0,
                         'cityid'      => $cityId ?? 0,
                         'enter_by'    => $request->user_name,
+                        'industry_id' => $request->industry_id,
+                        'visitor_category_id' => $visitor_category_id ?? 0,
                     ]
                 );
     
@@ -1064,6 +1089,7 @@ class VisitorApiController extends Controller
         // try {
             $request->validate([
                 'expo_id'  => 'nullable',
+                'visitor_category_id'  => 'nullable',
                 'industry_id'  => 'required',
                 'Is_Pre'   => 'required',
                 'Is_Visit'   => 'required'
@@ -1089,20 +1115,25 @@ class VisitorApiController extends Controller
 
             $visitors = $query->paginate($perPage, ['*'], 'page', $page);*/
             
-            if ($request->expo_id == null && ($request->Is_Pre == 2 && $request->Is_Visit == 2)) {
-                $query = Visitor::with(['state', 'city'])
+            if ($request->expo_id == null && $request->visitor_category_id == 0 && ($request->Is_Pre == 2 && $request->Is_Visit == 2)) {
+                $query = Visitor::with(['state', 'city','visitorCategory'])
                     ->where('industry_id', $request->industry_id);
-            } else {
-                $query = Visitor::with(['state', 'city','visitorVisits' => function ($q) {
+            } else if($request->visitor_category_id != 0 && ($request->expo_id == null && ($request->Is_Pre == 2 && $request->Is_Visit == 2))) { 
+                $query = Visitor::with(['state', 'city','visitorCategory'])
+                    ->where('industry_id', $request->industry_id)
+                    ->where('visitor_category_id', $request->visitor_category_id);
+            }else {
+                $query = Visitor::with(['state', 'city','visitorCategory','visitorVisits' => function ($q) {
                         $q->latest()->limit(1);
                     }])
                     ->where('industry_id', $request->industry_id)
                     ->whereHas('visitorVisits', function ($q) use ($request) {
-                
-                        // Expo filter
                         if ($request->expo_id != null) {
                             $q->where('expo_id', $request->expo_id);
                         }
+                        
+                        // Expo filter
+                        
                 
                         // Is_Pre filter (2 = ALL)
                         if ($request->Is_Pre != 2) {
@@ -1114,6 +1145,9 @@ class VisitorApiController extends Controller
                             $q->where('Is_Visit', $request->Is_Visit);
                         }
                     });
+                if ($request->visitor_category_id != 0) {
+                    $query->where('visitor_category_id', $request->visitor_category_id);
+                }
             }
             // $query = Visitor::query()
             //     ->leftJoin('visitor_visit as vv', function ($join) use ($request) {
@@ -1166,6 +1200,7 @@ class VisitorApiController extends Controller
             //         'City.name',
             //         'visitor.created_at'
             //     );
+            
             $visitors = $query->paginate($perPage, ['*'], 'page', $page);
             
             if ($visitors->isEmpty()) {
@@ -1188,7 +1223,9 @@ class VisitorApiController extends Controller
                         'cityid'      => $visit->cityid,
                         'state_name'  => $visit->state ? $visit->state->stateName : null, // Assuming 'stateName' column
                         'city_name'   => $visit->city ? $visit->city->name : null,    // Assuming 'cityName' column
-                        'address'     => $visit->address
+                        'address'     => $visit->address,
+                        'visitor_category_id'  => $visit->visitor_category_id,
+                        'visitorCategory' => $visit->visitorCategory ? $visit->visitorCategory->strVisitorCategory : null,
                     ];
                     
                 }
@@ -1296,7 +1333,8 @@ class VisitorApiController extends Controller
                 'cityid'      => 'nullable',
                 'userid'      => 'required',
                 'username'    => 'nullable',
-                'address' => 'nullable'
+                'address' => 'nullable',
+                'visitor_category_id' => 'nullable',
             ]);
 
             // 1️⃣ Insert Visitor
@@ -1308,7 +1346,8 @@ class VisitorApiController extends Controller
                 'stateid'     => $request->stateid,
                 'cityid'      => $request->cityid,
                 'user_id'     => $request->userid,
-                'address'     => $request->address,    
+                'address'     => $request->address,
+                'visitor_category_id' => $request->visitor_category_id ?? 0,
                 'expo_id'     => null,
                 'iStatus'     => 1,
                 'iSDelete'    => 0,

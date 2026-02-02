@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Artisan;
 use App\Http\Controllers\Api\ExhibitorContactController;
 use App\Http\Controllers\Api\IndustryCategoryController;
 use App\Http\Controllers\Api\IndustrySubCategoryController;
+use App\Http\Controllers\Api\VisitorCategoryController;
+
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -57,6 +59,13 @@ Route::post('/IndustryUpdate', [IndustryApiController::class, 'IndustryUpdate'])
 Route::post('/IndustryDelete', [IndustryApiController::class, 'IndustryDelete']);
 Route::post('/Industrywise/Expo', [IndustryApiController::class, 'IndustrywiseExpo']);
 
+Route::prefix('visitor-category')->group(function () {
+    Route::post('/index', [VisitorCategoryController::class, 'index']);
+    Route::post('/store', [VisitorCategoryController::class, 'store']);
+    Route::post('/show', [VisitorCategoryController::class, 'show']);
+    Route::post('/update', [VisitorCategoryController::class, 'update']);
+    Route::post('/delete', [VisitorCategoryController::class, 'destroy']);
+});
 
 Route::post('/DepartmentAdd', [DepartmentApiController::class, 'DepartmentAdd']);
 Route::post('/DepartList', [DepartmentApiController::class, 'DepartList']);
